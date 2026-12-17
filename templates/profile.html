@@ -1,0 +1,105 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}My Profile - City Bus Tracker{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+{% block page_subtitle %}Manage your commuter account details and SNS email notifications{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="cb-card p-4 h-100">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-3" style="width: 64px; height: 64px;">
+          {{ user.name[:1]|upper }}
+        </div>
+        <div>
+          <h5 class="fw-bold mb-0">{{ user.name }}</h5>
+          <div class="small text-muted">{{ user.email }}</div>
+          <span class="badge bg-light text-dark border mt-1">Member since {{ user.created_at }}</span>
+        </div>
+      </div>
+
+      <h6 class="fw-bold mb-3">Edit Profile</h6>
+      <form action="{{ url_for('update_profile') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="profileName" class="form-label small fw-semibold">Full Name</label>
+          <input type="text" id="profileName" name="name" class="form-control" value="{{ user.name }}" required minlength="2">
+        </div>
+
+        <div class="mb-3">
+          <label for="profileEmail" class="form-label small fw-semibold">Email Address</label>
+          <input type="email" id="profileEmail" class="form-control bg-light" value="{{ user.email }}" readonly disabled>
+          <div class="form-text">Email is used as your login identifier.</div>
+        </div>
+
+        <div class="mb-4">
+          <label for="profilePhone" class="form-label small fw-semibold">Phone Number</label>
+          <input type="tel" id="profilePhone" name="phone" class="form-control" value="{{ user.phone }}" required>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-cb-primary">
+            <i class="bi bi-check2-circle me-1"></i>Update Profile
+          </button>
+        </div>
+      </form>
+
+      <hr class="my-4">
+      <form action="{{ url_for('logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-danger btn-sm">
+          <i class="bi bi-box-arrow-right me-1"></i>Logout from Account
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="cb-card p-4 mb-4">
+      <h6 class="fw-bold mb-2"><i class="bi bi-envelope-check-fill text-primary me-2"></i>Amazon SNS Email Alerts</h6>
+      <p class="small text-muted mb-3">
+        Notifications for registration, login alerts, and bus updates are dispatched via Amazon SNS.
+      </p>
+
+      <div class="p-3 rounded-3 bg-light border mb-3 small">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong>Current Mode:</strong>
+          <span class="cb-mode-pill {% if use_aws %}cb-mode-aws{% else %}cb-mode-demo{% endif %}">{{ app_mode }}</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <strong>SNS Subscription Status:</strong>
+          <span class="badge bg-primary-subtle text-primary">{{ sns_subscription_status }}</span>
+        </div>
+      </div>
+
+      <form action="{{ url_for('profile_sns_subscribe') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-cb-outline btn-sm">
+          <i class="bi bi-bell me-1"></i>Subscribe / Verify Email in SNS
+        </button>
+      </form>
+    </div>
+
+    <div class="cb-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-journal-check text-primary me-2"></i>Recent Notification Log</h6>
+      {% if recent_notifications %}
+        <div class="d-grid gap-2">
+          {% for note in recent_notifications %}
+            <div class="p-2 px-3 rounded-3 bg-light border small">
+              <div class="d-flex justify-content-between">
+                <strong class="text-primary">{{ note.event }}</strong>
+                <span class="text-muted" style="font-size: 0.72rem;">{{ note.status }}</span>
+              </div>
+              <div>{{ note.subject }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ note.timestamp }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No notification events recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}City Bus Route Tracking & Alert System{% endblock %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <!-- Public Navigation Bar -->
+  <nav class="navbar navbar-expand-lg cb-navbar sticky-top">
+    <div class="container">
+      <a class="cb-brand" href="{{ url_for('index') }}">
+        <span class="cb-brand-icon"><i class="bi bi-bus-front-fill"></i></span>
+        <span>City Bus Tracker</span>
+      </a>
+
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavbar" aria-controls="publicNavbar" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="publicNavbar">
+        <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1">
+          <li class="nav-item">
+            <a class="nav-link nav-link-cb {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">Home</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-link-cb" href="{{ url_for('index') }}#features">Features</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-link-cb {% if request.endpoint == 'routes' %}active{% endif %}" href="{{ url_for('routes') }}">Routes</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-link-cb" href="{{ url_for('index') }}#about">About</a>
+          </li>
+        </ul>
+
+        <div class="d-flex align-items-center gap-2">
+          <span class="cb-mode-pill {% if use_aws %}cb-mode-aws{% else %}cb-mode-demo{% endif %} d-none d-xl-inline-flex">
+            <i class="bi {% if use_aws %}bi-cloud-check-fill{% else %}bi-laptop{% endif %}"></i>
+            {{ app_mode }}
+          </span>
+          {% if session_user %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn-cb-primary btn-sm">
+              <i class="bi bi-speedometer2 me-1"></i>Dashboard
+            </a>
+            <form action="{{ url_for('logout') }}" method="post" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-cb-outline btn-sm">Logout</button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('login') }}" class="btn btn-cb-outline btn-sm">Login</a>
+            <a href="{{ url_for('register') }}" class="btn btn-cb-primary btn-sm">Register</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Flash Notifications -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="container mt-3">
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm border-0" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- Main Content -->
+  <main class="flex-grow-1 d-flex flex-column">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Footer -->
+  <footer class="cb-footer">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <div class="d-flex align-items-center gap-2 mb-3 text-white fw-bold fs-5">
+            <span class="cb-brand-icon"><i class="bi bi-bus-front-fill"></i></span>
+            City Bus Route Tracking &amp; Alert System
+          </div>
+          <p class="small text-secondary mb-3">
+            A cloud-native public transit platform built with Python Flask, Bootstrap 5, Leaflet.js,
+            Amazon DynamoDB, Amazon SNS, Amazon EC2, and AWS IAM for B.Tech Cloud Computing.
+          </p>
+          <span class="cb-mode-pill {% if use_aws %}cb-mode-aws{% else %}cb-mode-demo{% endif %}">
+            <i class="bi {% if use_aws %}bi-cloud-check-fill{% else %}bi-cpu{% endif %}"></i>
+            Running in {{ app_mode }}
+          </span>
+        </div>
+
+        <div class="col-sm-6 col-lg-3">
+          <h6 class="text-white fw-semibold mb-3">Quick Links</h6>
+          <ul class="list-unstyled small d-grid gap-2">
+            <li><a href="{{ url_for('index') }}">Home</a></li>
+            <li><a href="{{ url_for('routes') }}">Bus Routes</a></li>
+            <li><a href="{{ url_for('login') }}">User Login</a></li>
+            <li><a href="{{ url_for('register') }}">Create Account</a></li>
+            <li><a href="{{ url_for('admin.login') }}">Admin Portal</a></li>
+          </ul>
+        </div>
+
+        <div class="col-sm-6 col-lg-4">
+          <h6 class="text-white fw-semibold mb-3">Cloud Architecture Stack</h6>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">Amazon EC2</span>
+            <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">Amazon DynamoDB</span>
+            <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">Amazon SNS</span>
+            <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">AWS IAM Roles</span>
+            <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">Python Flask</span>
+            <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">OpenStreetMap</span>
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-secondary opacity-25 my-4">
+      <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center small text-secondary gap-2">
+        <div>&copy; {{ current_year }} City Bus Route Tracking &amp; Alert System. All rights reserved.</div>
+        <div>B.Tech Cloud Computing Project</div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

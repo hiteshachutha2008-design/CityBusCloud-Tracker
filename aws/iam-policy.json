@@ -1,0 +1,44 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CityBusDynamoDBAccess",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:DescribeTable"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:*:*:table/Users",
+        "arn:aws:dynamodb:*:*:table/Users/index/*",
+        "arn:aws:dynamodb:*:*:table/BusRoutes",
+        "arn:aws:dynamodb:*:*:table/BusTracking",
+        "arn:aws:dynamodb:*:*:table/BusTracking/index/*",
+        "arn:aws:dynamodb:*:*:table/TravelHistory",
+        "arn:aws:dynamodb:*:*:table/TravelHistory/index/*",
+        "arn:aws:dynamodb:*:*:table/BusTypes",
+        "arn:aws:dynamodb:*:*:table/BusStops",
+        "arn:aws:dynamodb:*:*:table/BusFares"
+      ]
+    },
+    {
+      "Sid": "CityBusSNSEmailAlerts",
+      "Effect": "Allow",
+      "Action": [
+        "sns:Publish",
+        "sns:Subscribe",
+        "sns:ListSubscriptionsByTopic",
+        "sns:GetTopicAttributes"
+      ],
+      "Resource": [
+        "arn:aws:sns:*:*:CityBusTracker-*"
+      ]
+    }
+  ]
+}

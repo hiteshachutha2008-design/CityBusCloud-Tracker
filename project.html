@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<!-- saved from url=(0029)http://127.0.0.1:5000/profile -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile - City Bus Tracker</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com/">
+  <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
+  <link href="./project_files/css2" rel="stylesheet">
+  <link href="./project_files/bootstrap.min.css" rel="stylesheet">
+  <link href="./project_files/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="./project_files/style.css">
+  
+</head>
+<body>
+  <div class="cb-dashboard-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="cb-sidebar">
+      <a class="cb-brand" href="http://127.0.0.1:5000/">
+        <span class="cb-brand-icon"><i class="bi bi-bus-front-fill"></i></span>
+        <span>City Bus Tracker</span>
+      </a>
+
+      <nav class="flex-grow-1">
+        <a href="http://127.0.0.1:5000/dashboard" class="cb-sidebar-link ">
+          <i class="bi bi-grid-1x2-fill"></i> Dashboard
+        </a>
+        <a href="http://127.0.0.1:5000/tracking" class="cb-sidebar-link ">
+          <i class="bi bi-geo-alt-fill"></i> Track Buses
+        </a>
+        <a href="http://127.0.0.1:5000/routes" class="cb-sidebar-link ">
+          <i class="bi bi-signpost-split-fill"></i> Bus Routes
+        </a>
+        <a href="http://127.0.0.1:5000/history" class="cb-sidebar-link ">
+          <i class="bi bi-clock-history"></i> Travel History
+        </a>
+        <a href="http://127.0.0.1:5000/profile" class="cb-sidebar-link active">
+          <i class="bi bi-person-circle"></i> My Profile
+        </a>
+        <a href="http://127.0.0.1:5000/" class="cb-sidebar-link">
+          <i class="bi bi-house-door-fill"></i> Public Home
+        </a>
+      </nav>
+
+      <div class="pt-3 border-top border-white border-opacity-10">
+        <form action="http://127.0.0.1:5000/logout" method="post">
+          <button type="submit" class="btn btn-outline-light w-100 btn-sm">
+            <i class="bi bi-box-arrow-right me-1"></i> Logout
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Mobile Offcanvas Sidebar -->
+    <div class="offcanvas offcanvas-start text-bg-dark" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel" style="background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 100%);">
+      <div class="offcanvas-header border-bottom border-white border-opacity-10">
+        <h5 class="offcanvas-title d-flex align-items-center gap-2" id="mobileSidebarLabel">
+          <i class="bi bi-bus-front-fill text-primary"></i> City Bus Tracker
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+      </div>
+      <div class="offcanvas-body d-flex flex-column">
+        <nav class="flex-grow-1">
+          <a href="http://127.0.0.1:5000/dashboard" class="cb-sidebar-link "><i class="bi bi-grid-1x2-fill"></i> Dashboard</a>
+          <a href="http://127.0.0.1:5000/tracking" class="cb-sidebar-link "><i class="bi bi-geo-alt-fill"></i> Track Buses</a>
+          <a href="http://127.0.0.1:5000/routes" class="cb-sidebar-link "><i class="bi bi-signpost-split-fill"></i> Bus Routes</a>
+          <a href="http://127.0.0.1:5000/history" class="cb-sidebar-link "><i class="bi bi-clock-history"></i> Travel History</a>
+          <a href="http://127.0.0.1:5000/profile" class="cb-sidebar-link active"><i class="bi bi-person-circle"></i> My Profile</a>
+          <a href="http://127.0.0.1:5000/" class="cb-sidebar-link"><i class="bi bi-house-door-fill"></i> Public Home</a>
+        </nav>
+        <form action="http://127.0.0.1:5000/logout" method="post" class="mt-3">
+          <button type="submit" class="btn btn-outline-light w-100 btn-sm">
+            <i class="bi bi-box-arrow-right me-1"></i> Logout
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Main Content Column -->
+    <div class="cb-main-area">
+      <header class="cb-topbar">
+        <div class="d-flex align-items-center gap-3">
+          <button class="btn btn-outline-secondary d-lg-none btn-sm" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar">
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <div>
+            <h5 class="mb-0 fw-bold">My Profile</h5>
+            <small class="text-muted d-none d-sm-inline">Manage your commuter account details and SNS email notifications</small>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-3">
+          <span class="cb-mode-pill cb-mode-demo d-none d-md-inline-flex">
+            <i class="bi bi-laptop"></i>
+            Local Demo Mode
+          </span>
+          
+            <a href="http://127.0.0.1:5000/profile" class="text-decoration-none d-flex align-items-center gap-2 text-dark">
+              <span class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px;">
+                H
+              </span>
+              <span class="d-none d-sm-inline small fw-semibold">Hitesh Achutha</span>
+            </a>
+          
+        </div>
+      </header>
+
+      <div class="cb-content">
+        
+          
+        
+
+        
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="cb-card p-4 h-100">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-3" style="width: 64px; height: 64px;">
+          H
+        </div>
+        <div>
+          <h5 class="fw-bold mb-0">Hitesh Achutha</h5>
+          <div class="small text-muted">hiteshachutha2008@gmail.com</div>
+          <span class="badge bg-light text-dark border mt-1">Member since 2026-12-14 17:37:31 UTC</span>
+        </div>
+      </div>
+
+      <h6 class="fw-bold mb-3">Edit Profile</h6>
+      <form action="http://127.0.0.1:5000/profile/update" method="post">
+        <div class="mb-3">
+          <label for="profileName" class="form-label small fw-semibold">Full Name</label>
+          <input type="text" id="profileName" name="name" class="form-control" value="Hitesh Achutha" required="" minlength="2">
+        </div>
+
+        <div class="mb-3">
+          <label for="profileEmail" class="form-label small fw-semibold">Email Address</label>
+          <input type="email" id="profileEmail" class="form-control bg-light" value="hiteshachutha2008@gmail.com" readonly="" disabled="">
+          <div class="form-text">Email is used as your login identifier.</div>
+        </div>
+
+        <div class="mb-4">
+          <label for="profilePhone" class="form-label small fw-semibold">Phone Number</label>
+          <input type="tel" id="profilePhone" name="phone" class="form-control" value="6281006559" required="">
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-cb-primary">
+            <i class="bi bi-check2-circle me-1"></i>Update Profile
+          </button>
+        </div>
+      </form>
+
+      <hr class="my-4">
+      <form action="http://127.0.0.1:5000/logout" method="post">
+        <button type="submit" class="btn btn-outline-danger btn-sm">
+          <i class="bi bi-box-arrow-right me-1"></i>Logout from Account
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="cb-card p-4 mb-4">
+      <h6 class="fw-bold mb-2"><i class="bi bi-envelope-check-fill text-primary me-2"></i>Amazon SNS Email Alerts</h6>
+      <p class="small text-muted mb-3">
+        Notifications for registration, login alerts, and bus updates are dispatched via Amazon SNS.
+      </p>
+
+      <div class="p-3 rounded-3 bg-light border mb-3 small">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong>Current Mode:</strong>
+          <span class="cb-mode-pill cb-mode-demo">Local Demo Mode</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <strong>SNS Subscription Status:</strong>
+          <span class="badge bg-primary-subtle text-primary">DemoMode</span>
+        </div>
+      </div>
+
+      <form action="http://127.0.0.1:5000/profile/sns-subscribe" method="post">
+        <button type="submit" class="btn btn-cb-outline btn-sm">
+          <i class="bi bi-bell me-1"></i>Subscribe / Verify Email in SNS
+        </button>
+      </form>
+    </div>
+
+    <div class="cb-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-journal-check text-primary me-2"></i>Recent Notification Log</h6>
+      
+        <div class="d-grid gap-2">
+          
+            <div class="p-2 px-3 rounded-3 bg-light border small">
+              <div class="d-flex justify-content-between">
+                <strong class="text-primary">BUS_LOCATION_UPDATE</strong>
+                <span class="text-muted" style="font-size: 0.72rem;">demo_simulated</span>
+              </div>
+              <div>Bus Update: AP-26-Z-0103 (R-103)</div>
+              <div class="text-muted" style="font-size: 0.72rem;">2026-12-14 17:41:19 UTC</div>
+            </div>
+          
+            <div class="p-2 px-3 rounded-3 bg-light border small">
+              <div class="d-flex justify-content-between">
+                <strong class="text-primary">BUS_LOCATION_UPDATE</strong>
+                <span class="text-muted" style="font-size: 0.72rem;">demo_simulated</span>
+              </div>
+              <div>Bus Update: AP-26-Z-0103 (R-103)</div>
+              <div class="text-muted" style="font-size: 0.72rem;">2026-12-14 17:41:17 UTC</div>
+            </div>
+          
+            <div class="p-2 px-3 rounded-3 bg-light border small">
+              <div class="d-flex justify-content-between">
+                <strong class="text-primary">USER_LOGIN</strong>
+                <span class="text-muted" style="font-size: 0.72rem;">demo_simulated</span>
+              </div>
+              <div>City Bus Tracker - Login Alert</div>
+              <div class="text-muted" style="font-size: 0.72rem;">2026-12-14 17:37:44 UTC</div>
+            </div>
+          
+            <div class="p-2 px-3 rounded-3 bg-light border small">
+              <div class="d-flex justify-content-between">
+                <strong class="text-primary">USER_REGISTRATION</strong>
+                <span class="text-muted" style="font-size: 0.72rem;">demo_simulated</span>
+              </div>
+              <div>Welcome to City Bus Route Tracking &amp; Alert System</div>
+              <div class="text-muted" style="font-size: 0.72rem;">2026-12-14 17:37:31 UTC</div>
+            </div>
+          
+            <div class="p-2 px-3 rounded-3 bg-light border small">
+              <div class="d-flex justify-content-between">
+                <strong class="text-primary">SNS_SUBSCRIBE_SIMULATED</strong>
+                <span class="text-muted" style="font-size: 0.72rem;">demo_simulated</span>
+              </div>
+              <div>Email Subscription Simulated</div>
+              <div class="text-muted" style="font-size: 0.72rem;">2026-12-14 17:37:31 UTC</div>
+            </div>
+          
+            <div class="p-2 px-3 rounded-3 bg-light border small">
+              <div class="d-flex justify-content-between">
+                <strong class="text-primary">USER_LOGIN</strong>
+                <span class="text-muted" style="font-size: 0.72rem;">demo_simulated</span>
+              </div>
+              <div>City Bus Tracker - Login Alert</div>
+              <div class="text-muted" style="font-size: 0.72rem;">2026-12-14 17:31:26 UTC</div>
+            </div>
+          
+        </div>
+      
+    </div>
+  </div>
+</div>
+
+      </div>
+
+      <footer class="bg-white border-top py-3 px-4 small text-muted d-flex flex-wrap justify-content-between gap-2">
+        <span>© 2026 City Bus Route Tracking &amp; Alert System</span>
+        <span>Flask + DynamoDB + SNS + EC2 + IAM</span>
+      </footer>
+    </div>
+  </div>
+
+  <script src="./project_files/bootstrap.bundle.min.js.download"></script>
+  <script src="./project_files/main.js.download"></script>
+  
+
+</body></html>

@@ -1,0 +1,206 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Admin Dashboard - City Bus Tracker{% endblock %}
+{% block page_title %}Operations Dashboard{% endblock %}
+{% block page_subtitle %}Real-time overview of fleet, routes, stops, fares, and registered users{% endblock %}
+
+{% block content %}
+<!-- Summary Cards (6 Core Metrics) -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-4 col-xxl-2">
+    <div class="adm-card adm-stat-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small fw-semibold">Total Buses</div>
+          <div class="adm-stat-value mt-1">{{ summary.total_buses }}</div>
+        </div>
+        <span class="adm-stat-icon"><i class="bi bi-bus-front-fill"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-4 col-xxl-2">
+    <div class="adm-card adm-stat-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small fw-semibold">Total Bus Types</div>
+          <div class="adm-stat-value mt-1">{{ summary.total_bus_types }}</div>
+        </div>
+        <span class="adm-stat-icon"><i class="bi bi-tags-fill"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-4 col-xxl-2">
+    <div class="adm-card adm-stat-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small fw-semibold">Total Routes</div>
+          <div class="adm-stat-value mt-1">{{ summary.total_routes }}</div>
+        </div>
+        <span class="adm-stat-icon"><i class="bi bi-signpost-split-fill"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-4 col-xxl-2">
+    <div class="adm-card adm-stat-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small fw-semibold">Total Bus Stops</div>
+          <div class="adm-stat-value mt-1">{{ summary.total_stops }}</div>
+        </div>
+        <span class="adm-stat-icon"><i class="bi bi-geo-alt-fill"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-4 col-xxl-2">
+    <div class="adm-card adm-stat-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small fw-semibold">Registered Users</div>
+          <div class="adm-stat-value mt-1">{{ summary.total_users }}</div>
+        </div>
+        <span class="adm-stat-icon"><i class="bi bi-people-fill"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-4 col-xxl-2">
+    <div class="adm-card adm-stat-card p-3 h-100" style="border-left-color: #16a34a;">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small fw-semibold">Active Buses</div>
+          <div class="adm-stat-value mt-1 text-success">{{ summary.active_buses }}</div>
+        </div>
+        <span class="adm-stat-icon bg-success-subtle text-success"><i class="bi bi-broadcast"></i></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="adm-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h6 class="fw-bold mb-0"><i class="bi bi-lightning-charge-fill text-primary me-2"></i>Quick Actions</h6>
+    <span class="small text-muted">Direct shortcuts to fleet configuration &amp; live monitoring</span>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('admin.buses_page') }}" class="btn btn-adm-primary btn-sm px-3 py-2">
+      <i class="bi bi-plus-circle me-1"></i>Manage / Add Bus
+    </a>
+    <a href="{{ url_for('admin.bus_types_page') }}" class="btn btn-outline-primary btn-sm px-3 py-2">
+      <i class="bi bi-tags me-1"></i>Bus Types
+    </a>
+    <a href="{{ url_for('admin.stops_page') }}" class="btn btn-outline-primary btn-sm px-3 py-2">
+      <i class="bi bi-geo-alt me-1"></i>Add Bus Stop
+    </a>
+    <a href="{{ url_for('admin.routes_page') }}" class="btn btn-outline-primary btn-sm px-3 py-2">
+      <i class="bi bi-signpost-2 me-1"></i>Create / Edit Route
+    </a>
+    <a href="{{ url_for('admin.fares_page') }}" class="btn btn-outline-primary btn-sm px-3 py-2">
+      <i class="bi bi-currency-rupee me-1"></i>Manage Fares
+    </a>
+    <a href="{{ url_for('admin.gps_tracking_page') }}" class="btn btn-outline-dark btn-sm px-3 py-2">
+      <i class="bi bi-broadcast-pin me-1"></i>GPS Fleet Monitor
+    </a>
+  </div>
+</div>
+
+<!-- Recent Buses & Recently Added Routes -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="adm-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-bus-front-fill text-primary me-2"></i>Recent Bus Additions</h6>
+        <a href="{{ url_for('admin.buses_page') }}" class="small text-decoration-none fw-semibold">View All &rarr;</a>
+      </div>
+
+      {% if recent_buses %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small adm-table mb-0">
+          <thead>
+            <tr>
+              <th>Bus ID</th>
+              <th>Reg. Number</th>
+              <th>Name &amp; Type</th>
+              <th>Route</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bus in recent_buses %}
+            <tr>
+              <td class="fw-bold">{{ bus.bus_id }}</td>
+              <td class="text-primary fw-semibold">{{ bus.registration_number or bus.bus_number }}</td>
+              <td>
+                <div class="fw-semibold">{{ bus.bus_name }}</div>
+                <div class="text-muted" style="font-size: 0.75rem;">{{ bus.bus_type }} &bull; {{ bus.seating_capacity }} seats</div>
+              </td>
+              <td>{{ bus.route_id or 'Unassigned' }}</td>
+              <td>
+                {% set st = bus.operational_status or 'Active' %}
+                <span class="badge {% if st == 'Active' %}bg-success-subtle text-success{% elif st == 'Under Maintenance' %}bg-warning-subtle text-warning-emphasis{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                  {{ st }}
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No buses registered yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="adm-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-signpost-split-fill text-primary me-2"></i>Recently Added Routes</h6>
+        <a href="{{ url_for('admin.routes_page') }}" class="small text-decoration-none fw-semibold">Manage Routes &rarr;</a>
+      </div>
+
+      {% if recent_routes %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small adm-table mb-0">
+          <thead>
+            <tr>
+              <th>Route ID</th>
+              <th>Corridor</th>
+              <th>Distance</th>
+              <th>Duration</th>
+              <th>Assigned Bus</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for route in recent_routes %}
+            <tr>
+              <td class="fw-bold text-primary">{{ route.route_id }}</td>
+              <td>
+                <div class="fw-semibold">{{ route.route_name }}</div>
+                <div class="text-muted" style="font-size: 0.75rem;">{{ route.start_location }} &rarr; {{ route.destination }}</div>
+              </td>
+              <td>{{ route.distance_km or '—' }} km</td>
+              <td>{{ route.estimated_time }}</td>
+              <td>
+                {% if route.assigned_bus_id %}
+                  <span class="badge bg-primary-subtle text-primary">{{ route.assigned_bus_id }}</span>
+                {% else %}
+                  <span class="text-muted">Unassigned</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No routes configured yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

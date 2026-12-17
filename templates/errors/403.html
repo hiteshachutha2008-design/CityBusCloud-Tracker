@@ -1,0 +1,19 @@
+{% extends "base_public.html" %}
+
+{% block title %}403 - Access Forbidden{% endblock %}
+
+{% block content %}
+<div class="container py-5 text-center my-auto">
+  <div class="cb-card p-5 mx-auto" style="max-width: 520px;">
+    <div class="display-3 fw-bold text-danger mb-2">403</div>
+    <h4 class="fw-bold mb-2">Access Forbidden</h4>
+    <p class="text-muted small mb-4">
+      You do not have permission to access this resource, or your security verification token expired.
+    </p>
+    <div class="d-flex justify-content-center gap-2 flex-wrap">
+      <a href="{{ url_for('index') }}" class="btn btn-cb-primary">Return Home</a>
+      <a href="{{ url_for('admin.login') }}" class="btn btn-cb-outline">Admin Portal</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

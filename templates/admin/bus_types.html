@@ -1,0 +1,203 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Bus Types - CityBus Admin{% endblock %}
+{% block page_title %}Bus Type Management{% endblock %}
+{% block page_subtitle %}Configure bus categories, standard seating capacities, and base fare rates{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <span class="badge bg-primary-subtle text-primary" id="busTypesCount">{{ bus_types|length }} Categories</span>
+  </div>
+  <button type="button" class="btn btn-adm-primary" id="openAddTypeBtn">
+    <i class="bi bi-plus-circle-fill me-1"></i>Add Bus Type
+  </button>
+</div>
+
+<div class="adm-card p-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small adm-table mb-0">
+      <thead>
+        <tr>
+          <th>Type ID</th>
+          <th>Type Name</th>
+          <th>Description</th>
+          <th>Capacity</th>
+          <th>Base Fare (INR)</th>
+          <th>Price / KM (INR)</th>
+          <th>Min Ticket (INR)</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="busTypesTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add / Edit Bus Type Modal -->
+<div class="modal fade" id="busTypeModal" tabindex="-1" aria-labelledby="busTypeModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <form id="busTypeForm">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="busTypeModalTitle">Add Bus Type</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="typeEditMode" value="create">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="typeIdInput" class="form-label small fw-semibold">Type ID</label>
+              <input type="text" id="typeIdInput" class="form-control" placeholder="Auto e.g. BT-007">
+            </div>
+            <div class="col-md-8">
+              <label for="typeNameInput" class="form-label small fw-semibold">Type Name *</label>
+              <input type="text" id="typeNameInput" class="form-control" placeholder="e.g. AC Sleeper" required>
+            </div>
+            <div class="col-12">
+              <label for="typeDescInput" class="form-label small fw-semibold">Description</label>
+              <textarea id="typeDescInput" class="form-control" rows="2" placeholder="Service comfort and route tier details"></textarea>
+            </div>
+            <div class="col-md-6">
+              <label for="typeCapInput" class="form-label small fw-semibold">Seating Capacity *</label>
+              <input type="number" id="typeCapInput" class="form-control" min="5" max="120" value="44" required>
+            </div>
+            <div class="col-md-6">
+              <label for="typeBaseFareInput" class="form-label small fw-semibold">Base Fare (INR) *</label>
+              <input type="number" id="typeBaseFareInput" class="form-control" step="0.5" min="0" value="20" required>
+            </div>
+            <div class="col-md-6">
+              <label for="typePerKmInput" class="form-label small fw-semibold">Price per KM (INR) *</label>
+              <input type="number" id="typePerKmInput" class="form-control" step="0.1" min="0.1" value="1.8" required>
+            </div>
+            <div class="col-md-6">
+              <label for="typeMinFareInput" class="form-label small fw-semibold">Minimum Ticket (INR) *</label>
+              <input type="number" id="typeMinFareInput" class="form-control" step="0.5" min="0" value="30" required>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-adm-primary">
+            <i class="bi bi-check2-circle me-1"></i>Save Bus Type
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const { apiFetch, showToast, confirmDelete, escapeHtml } = window.AdminUI;
+  let busTypes = {{ bus_types|tojson }};
+
+  const tbody = document.getElementById("busTypesTableBody");
+  const countEl = document.getElementById("busTypesCount");
+  const modalEl = document.getElementById("busTypeModal");
+  const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  const form = document.getElementById("busTypeForm");
+
+  const modeEl = document.getElementById("typeEditMode");
+  const idEl = document.getElementById("typeIdInput");
+  const nameEl = document.getElementById("typeNameInput");
+  const descEl = document.getElementById("typeDescInput");
+  const capEl = document.getElementById("typeCapInput");
+  const baseEl = document.getElementById("typeBaseFareInput");
+  const perKmEl = document.getElementById("typePerKmInput");
+  const minEl = document.getElementById("typeMinFareInput");
+
+  function render() {
+    countEl.textContent = `${busTypes.length} Categories`;
+    if (!busTypes.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No bus types configured.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = busTypes.map((bt) => `
+      <tr>
+        <td class="fw-bold">${escapeHtml(bt.type_id)}</td>
+        <td class="fw-semibold text-primary">${escapeHtml(bt.type_name)}</td>
+        <td class="text-muted">${escapeHtml(bt.description || "-")}</td>
+        <td>${escapeHtml(bt.seating_capacity)} seats</td>
+        <td>&#8377;${Number(bt.base_fare || 0).toFixed(2)}</td>
+        <td>&#8377;${Number(bt.price_per_km || 0).toFixed(2)}/km</td>
+        <td class="fw-semibold">&#8377;${Number(bt.minimum_fare ?? bt.base_fare ?? 0).toFixed(2)}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-sm btn-outline-primary me-1 edit-bt-btn" data-id="${escapeHtml(bt.type_id)}"><i class="bi bi-pencil-square"></i></button>
+          <button type="button" class="btn btn-sm btn-outline-danger delete-bt-btn" data-id="${escapeHtml(bt.type_id)}" data-name="${escapeHtml(bt.type_name)}"><i class="bi bi-trash3"></i></button>
+        </td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll(".edit-bt-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const bt = busTypes.find((x) => x.type_id === btn.dataset.id);
+        if (!bt) return;
+        modeEl.value = "edit";
+        document.getElementById("busTypeModalTitle").textContent = `Edit Bus Type (${bt.type_id})`;
+        idEl.value = bt.type_id;
+        idEl.disabled = true;
+        nameEl.value = bt.type_name;
+        descEl.value = bt.description || "";
+        capEl.value = bt.seating_capacity;
+        baseEl.value = bt.base_fare;
+        perKmEl.value = bt.price_per_km || 1.5;
+        minEl.value = bt.minimum_fare ?? bt.base_fare;
+        modal.show();
+      });
+    });
+
+    tbody.querySelectorAll(".delete-bt-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        confirmDelete("Delete Bus Type", `Delete bus type "${btn.dataset.name}"?`, async () => {
+          const res = await apiFetch(`/admin/api/bus-types/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
+          showToast(res.message || "Bus type deleted.");
+          await reload();
+        });
+      });
+    });
+  }
+
+  async function reload() {
+    const data = await apiFetch("/admin/api/bus-types");
+    busTypes = data.bus_types || [];
+    render();
+  }
+
+  document.getElementById("openAddTypeBtn").addEventListener("click", () => {
+    modeEl.value = "create";
+    document.getElementById("busTypeModalTitle").textContent = "Add Bus Type";
+    form.reset();
+    idEl.disabled = false;
+    modal.show();
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const isEdit = modeEl.value === "edit";
+    const payload = {
+      type_id: idEl.value.trim(),
+      type_name: nameEl.value.trim(),
+      description: descEl.value.trim(),
+      seating_capacity: Number(capEl.value),
+      base_fare: Number(baseEl.value),
+      price_per_km: Number(perKmEl.value),
+      minimum_fare: Number(minEl.value),
+    };
+    try {
+      const url = isEdit ? `/admin/api/bus-types/${encodeURIComponent(idEl.value)}` : "/admin/api/bus-types";
+      const res = await apiFetch(url, { method: isEdit ? "PUT" : "POST", body: JSON.stringify(payload) });
+      modal.hide();
+      showToast(res.message || "Bus type saved.");
+      await reload();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  render();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,191 @@
+{% extends "base_dashboard.html" if session_user else "base_public.html" %}
+
+{% block title %}Bus Routes - City Bus Tracker{% endblock %}
+{% block page_title %}City Bus Routes{% endblock %}
+{% block page_subtitle %}Browse corridors, stops, and estimated journey durations{% endblock %}
+
+{% block content %}
+<div class="{% if not session_user %}container py-5{% endif %}">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary mb-2">Transit Directory</span>
+      <h2 class="fw-bold mb-1">Available City Bus Routes</h2>
+      <p class="text-muted small mb-0">Search by route number, stop name, starting point, or destination.</p>
+    </div>
+    <span class="badge bg-primary fs-6 px-3 py-2" id="routesVisibleCount">{{ routes|length }} Routes</span>
+  </div>
+
+  <!-- Interactive Fare Calculator -->
+  <div class="cb-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h6 class="fw-bold mb-0"><i class="bi bi-currency-rupee text-primary me-1"></i>Ticket Fare Calculator</h6>
+        <small class="text-muted">Select bus type, starting stop, and destination stop to view the calculated fare.</small>
+      </div>
+    </div>
+    <form id="userFareCalcForm" class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label for="userFareBusType" class="form-label small fw-semibold">Bus Type</label>
+        <select id="userFareBusType" class="form-select">
+          {% for bt in bus_types %}
+            <option value="{{ bt.type_name }}">{{ bt.type_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label for="userFareStart" class="form-label small fw-semibold">Starting Point</label>
+        <select id="userFareStart" class="form-select">
+          {% for s in stops %}
+            <option value="{{ s.stop_name }}">{{ s.stop_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label for="userFareDest" class="form-label small fw-semibold">Destination</label>
+        <select id="userFareDest" class="form-select">
+          {% for s in stops %}
+            <option value="{{ s.stop_name }}" {% if loop.index == 2 %}selected{% endif %}>{{ s.stop_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <button type="submit" class="btn btn-cb-primary w-100">
+          <i class="bi bi-calculator me-1"></i>Check Fare
+        </button>
+      </div>
+    </form>
+    <div id="userFareResult" class="mt-3 d-none"></div>
+  </div>
+
+  <!-- Search & Filter Controls -->
+  <div class="cb-card p-3 mb-4">
+    <div class="row g-3">
+      <div class="col-md-7">
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+          <input type="text" id="routeSearchInput" class="form-control border-start-0" placeholder="Search route (e.g., Bus 101, Nellore, Tirupati, Vijayawada, Visakhapatnam)...">
+        </div>
+      </div>
+      <div class="col-md-5">
+        <select id="routeTypeFilter" class="form-select">
+          <option value="">All Service Types</option>
+          {% for rtype in route_types %}
+            <option value="{{ rtype }}">{{ rtype }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Routes Grid -->
+  <div class="row g-4" id="routesGrid">
+    {% for route in routes %}
+      <div class="col-md-6 col-xl-4 route-card-col"
+           data-type="{{ route.route_type }}"
+           data-search="{{ route.route_id }} {{ route.route_name }} {{ route.start_location }} {{ route.destination }} {{ route.stops|join(' ') }}">
+        <div class="cb-card cb-card-hover p-4 h-100 d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="badge bg-primary px-3 py-2">{{ route.route_id }}</span>
+            <span class="badge bg-light text-dark border">{{ route.route_type }}</span>
+          </div>
+
+          <h5 class="fw-bold mb-2">{{ route.route_name }}</h5>
+
+          <div class="small mb-3">
+            <div class="mb-1">
+              <i class="bi bi-record-circle-fill text-success me-1"></i>
+              <strong>From:</strong> {{ route.start_location }}
+            </div>
+            <div class="mb-1">
+              <i class="bi bi-geo-alt-fill text-danger me-1"></i>
+              <strong>To:</strong> {{ route.destination }}
+            </div>
+            <div class="text-muted">
+              <i class="bi bi-clock-fill text-primary me-1"></i>
+              <strong>Est. Journey Time:</strong> {{ route.estimated_time }} &bull; {{ route.frequency }}
+              {% if route.distance_km %}&bull; <strong>{{ route.distance_km }} km</strong>{% endif %}
+            </div>
+            {% set assigned_list = buses_by_route.get(route.route_id, []) %}
+            <div class="mt-1">
+              <i class="bi bi-bus-front-fill text-primary me-1"></i>
+              <strong>Assigned Bus:</strong>
+              {% if assigned_list %}
+                {% for ab in assigned_list %}
+                  <span class="badge bg-primary-subtle text-primary">{{ ab.bus_number }} ({{ ab.bus_type }})</span>
+                {% endfor %}
+              {% else %}
+                <span class="text-muted">Pending assignment</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="mb-3 flex-grow-1">
+            <div class="small fw-semibold text-muted mb-2">Bus Stops ({{ route.stops|length }}):</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for stop in route.stops %}
+                <span class="cb-stop-chip">{{ stop }}</span>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="pt-2 border-top d-flex justify-content-between align-items-center">
+            <span class="small text-muted">{{ route.stops|length }} stops</span>
+            {% if session_user %}
+              <a href="{{ url_for('tracking', route_id=route.route_id) }}" class="btn btn-sm btn-cb-primary">
+                <i class="bi bi-geo-alt me-1"></i>Track Route
+              </a>
+            {% else %}
+              <a href="{{ url_for('login') }}" class="btn btn-sm btn-cb-outline">
+                Login to Track
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div id="routesEmptyState" class="text-center py-5 d-none">
+    <i class="bi bi-signpost-split fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold">No matching bus routes found</h5>
+    <p class="text-muted small">Try clearing your search keyword or selecting "All Service Types".</p>
+  </div>
+
+  {% if fares %}
+  <!-- Published Fare Schedule -->
+  <div class="cb-card p-4 mt-4">
+    <h6 class="fw-bold mb-3"><i class="bi bi-receipt-cutoff text-primary me-2"></i>Published Bus Fare Schedule</h6>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Bus Type</th>
+            <th>Starting Stop</th>
+            <th>Destination Stop</th>
+            <th>Distance</th>
+            <th>Rate / KM</th>
+            <th>Ticket Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in fares %}
+          <tr>
+            <td><span class="badge bg-light text-dark border">{{ f.bus_type }}</span></td>
+            <td>{{ f.starting_stop }}</td>
+            <td>{{ f.destination_stop }}</td>
+            <td>{{ f.distance_km }} km</td>
+            <td>&#8377;{{ "%.2f"|format(f.price_per_km) }}/km</td>
+            <td class="fw-bold text-primary">&#8377;{{ "%.2f"|format(f.total_cost) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/routes.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Bus Tracking - City Bus Tracker{% endblock %}
+{% block page_title %}Bus Location Tracking{% endblock %}
+{% block page_subtitle %}Interactive OpenStreetMap monitor with simulated GPS bus coordinates{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<!-- Explicit Demo GPS Notice -->
+<div class="alert alert-info border-0 shadow-sm d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4" role="alert">
+  <div class="d-flex align-items-center gap-2 small">
+    <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
+    <div>
+      <strong>Sample / Simulated GPS Mode:</strong>
+      Bus positions and ETAs shown below are <strong>simulated sample coordinates</strong> along city waypoints for demonstration purposes (not live hardware GPS feeds).
+    </div>
+  </div>
+  <span class="badge bg-primary" id="activeBusCountBadge">{{ buses|length }} Buses</span>
+</div>
+
+<!-- Controls Bar -->
+<div class="cb-card p-3 mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-4">
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" id="busSearchInput" class="form-control border-start-0" placeholder="Search bus number, stop, or destination...">
+      </div>
+    </div>
+    <div class="col-md-3">
+      <select id="routeFilterSelect" class="form-select">
+        <option value="">All Bus Routes</option>
+        {% for route in routes %}
+          <option value="{{ route.route_id }}">{{ route.route_id }} &ndash; {{ route.destination }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-5 d-flex flex-wrap justify-content-md-end align-items-center gap-3">
+      <div class="form-check form-switch mb-0 small">
+        <input class="form-check-input" type="checkbox" role="switch" id="autoRefreshToggle" checked>
+        <label class="form-check-label fw-medium" for="autoRefreshToggle">Auto-refresh (10s)</label>
+      </div>
+      <button type="button" id="refreshLocationBtn" class="btn btn-cb-primary btn-sm">
+        <i class="bi bi-arrow-clockwise me-1"></i>Refresh Location
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Map + Bus Sidebar -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="cb-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2 small text-muted">
+        <span><i class="bi bi-map me-1 text-primary"></i>OpenStreetMap View (Andhra Pradesh Sample Corridors)</span>
+        <span id="lastUpdatedLabel">Loading...</span>
+      </div>
+      <div id="busMap"></div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cb-card p-3 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-bus-front-fill text-primary me-2"></i>Tracked Buses</h6>
+      <div id="busListContainer" class="bus-list-scroll">
+        <div class="text-center py-4 text-muted small">Loading bus locations...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Selected Bus Details & SNS Alert Trigger -->
+<div class="cb-card p-4">
+  <h6 class="fw-bold mb-3"><i class="bi bi-card-list text-primary me-2"></i>Selected Bus Details &amp; Alert Action</h6>
+  <div id="selectedBusDetails">
+    <div class="text-muted small">Select a bus on the map or list to inspect details.</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{{ url_for('static', filename='js/tracking.js') }}"></script>
+{% endblock %}

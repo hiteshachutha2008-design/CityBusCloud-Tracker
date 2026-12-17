@@ -1,0 +1,253 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}GPS Tracking Management - CityBus Admin{% endblock %}
+{% block page_title %}GPS Tracking Management{% endblock %}
+{% block page_subtitle %}Monitor fleet positions on OpenStreetMap and control simulated GPS streams{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<!-- Explicit Demo GPS Identification Banner -->
+<div class="alert alert-info border-0 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4" role="alert">
+  <div class="d-flex align-items-center gap-2 small">
+    <i class="bi bi-broadcast-pin fs-4 text-primary"></i>
+    <div>
+      <strong>Simulated Demonstration GPS Data:</strong>
+      Coordinates and vehicle movements below are <strong>simulated sample GPS positions</strong> along Andhra Pradesh transit waypoints for demonstration (not hardware GPS telemetry).
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-sm btn-success" id="activateAllGpsBtn">
+      <i class="bi bi-play-fill me-1"></i>Activate All GPS
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="pauseAllGpsBtn">
+      <i class="bi bi-pause-fill me-1"></i>Deactivate All GPS
+    </button>
+    <button type="button" class="btn btn-sm btn-adm-primary" id="stepGpsBtn">
+      <i class="bi bi-skip-forward-fill me-1"></i>Advance GPS Step
+    </button>
+  </div>
+</div>
+
+<!-- Map + Fleet Summary -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="adm-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2 small text-muted">
+        <span><i class="bi bi-map me-1 text-primary"></i>Leaflet + OpenStreetMap Fleet View</span>
+        <span id="gpsLastSyncLabel">Loaded</span>
+      </div>
+      <div id="adminGpsMap"></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="adm-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-activity text-primary me-2"></i>Fleet Telemetry Summary</h6>
+      <div class="d-grid gap-3">
+        <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+          <span class="small fw-semibold">Registered Buses</span>
+          <span class="fs-5 fw-bold" id="gpsTotalCount">{{ buses|length }}</span>
+        </div>
+        <div class="p-3 rounded-3 bg-success-subtle border border-success-subtle d-flex justify-content-between align-items-center">
+          <span class="small fw-semibold text-success">Simulated GPS Active</span>
+          <span class="fs-5 fw-bold text-success" id="gpsActiveCount">0</span>
+        </div>
+        <div class="p-3 rounded-3 bg-warning-subtle border border-warning-subtle d-flex justify-content-between align-items-center">
+          <span class="small fw-semibold text-warning-emphasis">GPS Paused / Inactive</span>
+          <span class="fs-5 fw-bold text-warning-emphasis" id="gpsPausedCount">0</span>
+        </div>
+      </div>
+      <hr class="my-3">
+      <div class="form-check form-switch small">
+        <input class="form-check-input" type="checkbox" role="switch" id="adminAutoPollToggle">
+        <label class="form-check-label fw-medium" for="adminAutoPollToggle">Auto-advance simulation every 10s</label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Fleet GPS Controls Table -->
+<div class="adm-card p-4">
+  <h6 class="fw-bold mb-3"><i class="bi bi-table text-primary me-2"></i>Registered Buses &amp; GPS Controls</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small adm-table mb-0">
+      <thead>
+        <tr>
+          <th>Bus</th>
+          <th>Assigned Route</th>
+          <th>Current Stop (Demo GPS)</th>
+          <th>Coordinates</th>
+          <th>Bus Status</th>
+          <th>Simulated GPS</th>
+        </tr>
+      </thead>
+      <tbody id="gpsTableBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function () {
+  const { apiFetch, showToast, statusBadge, escapeHtml } = window.AdminUI;
+  let buses = {{ buses|tojson }};
+  const routesMap = Object.fromEntries(({{ routes|tojson }}).map((r) => [r.route_id, r]));
+
+  const map = L.map("adminGpsMap").setView([15.55, 80.85], 7);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+
+  const markersLayer = L.layerGroup().addTo(map);
+  const routeLinesLayer = L.layerGroup().addTo(map);
+
+  const tbody = document.getElementById("gpsTableBody");
+  const totalEl = document.getElementById("gpsTotalCount");
+  const activeEl = document.getElementById("gpsActiveCount");
+  const pausedEl = document.getElementById("gpsPausedCount");
+  const syncEl = document.getElementById("gpsLastSyncLabel");
+  const autoPollEl = document.getElementById("adminAutoPollToggle");
+
+  let pollTimer = null;
+
+  function drawMap() {
+    markersLayer.clearLayers();
+    routeLinesLayer.clearLayers();
+
+    Object.values(routesMap).forEach((r) => {
+      if (Array.isArray(r.waypoints) && r.waypoints.length > 1) {
+        L.polyline(r.waypoints.map((w) => [w.lat, w.lng]), {
+          color: "#2563eb",
+          weight: 3,
+          opacity: 0.45,
+          dashArray: "6, 6",
+        }).addTo(routeLinesLayer);
+      }
+    });
+
+    buses.forEach((b) => {
+      const gpsOn = Boolean(b.gps_active);
+      const isDelayed = (b.status || "").toLowerCase().includes("delay");
+      const pinClass = !gpsOn ? "adm-bus-pin paused" : isDelayed ? "adm-bus-pin delayed" : "adm-bus-pin";
+      const icon = L.divIcon({
+        className: "",
+        html: `<div class="${pinClass}"><i class="bi bi-bus-front-fill"></i></div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+      });
+      const marker = L.marker([b.latitude, b.longitude], { icon });
+      marker.bindPopup(`
+        <div style="min-width:190px;">
+          <div class="fw-bold text-primary">${escapeHtml(b.bus_number)} (${escapeHtml(b.bus_id)})</div>
+          <div class="small"><strong>Route:</strong> ${escapeHtml(b.route_id || "Unassigned")}</div>
+          <div class="small"><strong>Stop:</strong> ${escapeHtml(b.current_location)}</div>
+          <div class="small"><strong>Status:</strong> ${escapeHtml(b.operational_status || "Active")}</div>
+          <div class="small"><strong>Sim GPS:</strong> ${gpsOn ? "Active" : "Deactivated"}</div>
+          <div class="text-muted mt-1" style="font-size:11px;">Simulated Demonstration GPS Data</div>
+        </div>
+      `);
+      marker.addTo(markersLayer);
+    });
+  }
+
+  function render() {
+    const activeCount = buses.filter((b) => b.gps_active).length;
+    totalEl.textContent = buses.length;
+    activeEl.textContent = activeCount;
+    pausedEl.textContent = buses.length - activeCount;
+
+    tbody.innerHTML = buses.map((b) => {
+      const gpsOn = Boolean(b.gps_active);
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold text-primary">${escapeHtml(b.registration_number || b.bus_number)}</div>
+            <div class="text-muted" style="font-size:0.75rem;">${escapeHtml(b.bus_id)} &bull; ${escapeHtml(b.bus_name)}</div>
+          </td>
+          <td>${b.route_id ? `<span class="badge bg-primary-subtle text-primary">${escapeHtml(b.route_id)}</span>` : '<span class="text-muted">Unassigned</span>'}</td>
+          <td>${escapeHtml(b.current_location || "-")}</td>
+          <td><code>${Number(b.latitude).toFixed(4)}, ${Number(b.longitude).toFixed(4)}</code></td>
+          <td>${statusBadge(b.operational_status || "Active")}</td>
+          <td>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input gps-bus-toggle" type="checkbox" role="switch" data-bus-id="${escapeHtml(b.bus_id)}" ${gpsOn ? "checked" : ""}>
+              <label class="form-check-label small">${gpsOn ? "Active" : "Paused"}</label>
+            </div>
+          </td>
+        </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll(".gps-bus-toggle").forEach((sw) => {
+      sw.addEventListener("change", async () => {
+        try {
+          const res = await apiFetch("/admin/api/gps/toggle", {
+            method: "POST",
+            body: JSON.stringify({ bus_id: sw.dataset.busId, gps_active: sw.checked }),
+          });
+          showToast(res.message);
+          await refreshBuses();
+        } catch (err) {
+          showToast(err.message, "danger");
+          await refreshBuses();
+        }
+      });
+    });
+
+    drawMap();
+  }
+
+  async function refreshBuses() {
+    const data = await apiFetch("/admin/api/buses");
+    buses = data.buses || [];
+    syncEl.textContent = `Synced: ${new Date().toLocaleTimeString()}`;
+    render();
+  }
+
+  async function toggleAll(gpsActive) {
+    try {
+      const res = await apiFetch("/admin/api/gps/toggle", {
+        method: "POST",
+        body: JSON.stringify({ gps_active: gpsActive }),
+      });
+      showToast(res.message);
+      await refreshBuses();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  }
+
+  async function stepSimulation() {
+    try {
+      const res = await apiFetch("/admin/api/gps/step", { method: "POST", body: JSON.stringify({}) });
+      buses = res.buses || [];
+      syncEl.textContent = `Stepped: ${new Date().toLocaleTimeString()}`;
+      render();
+      showToast(res.message || "GPS simulation stepped.", "info");
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  }
+
+  document.getElementById("activateAllGpsBtn").addEventListener("click", () => toggleAll(true));
+  document.getElementById("pauseAllGpsBtn").addEventListener("click", () => toggleAll(false));
+  document.getElementById("stepGpsBtn").addEventListener("click", stepSimulation);
+
+  autoPollEl.addEventListener("change", () => {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    if (autoPollEl.checked) {
+      pollTimer = setInterval(stepSimulation, 10000);
+    }
+  });
+
+  render();
+})();
+</script>
+{% endblock %}

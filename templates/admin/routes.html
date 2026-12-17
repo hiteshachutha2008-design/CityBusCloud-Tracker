@@ -1,0 +1,366 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Route Management - CityBus Admin{% endblock %}
+{% block page_title %}Bus Route Management{% endblock %}
+{% block page_subtitle %}Create corridors, reorder intermediate stop sequences, assign buses, and set durations{% endblock %}
+
+{% block content %}
+<div class="adm-card p-3 mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-8">
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" id="routeSearchInput" class="form-control border-start-0" placeholder="Search Route ID, route name, starting stop, destination, or intermediate stop...">
+      </div>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <button type="button" class="btn btn-adm-primary w-100 w-md-auto" id="openAddRouteBtn">
+        <i class="bi bi-plus-circle-fill me-1"></i>Create New Route
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="adm-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0"><i class="bi bi-signpost-split-fill text-primary me-2"></i>Configured Bus Routes</h6>
+    <span class="badge bg-primary-subtle text-primary" id="routesCountBadge">{{ routes|length }} Routes</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small adm-table mb-0">
+      <thead>
+        <tr>
+          <th>Route ID</th>
+          <th>Route Name &amp; Type</th>
+          <th>Start &rarr; Destination</th>
+          <th>Stop Sequence</th>
+          <th>Distance &amp; Duration</th>
+          <th>Assigned Bus</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="routesTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Create / Edit Route Modal -->
+<div class="modal fade" id="routeFormModal" tabindex="-1" aria-labelledby="routeModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <form id="routeModalForm">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="routeModalTitle">Create Bus Route</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="routeEditMode" value="create">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="routeIdInput" class="form-label small fw-semibold">Route ID</label>
+              <input type="text" id="routeIdInput" class="form-control" placeholder="Auto e.g. R-107">
+            </div>
+            <div class="col-md-8">
+              <label for="routeNameInput" class="form-label small fw-semibold">Route Name *</label>
+              <input type="text" id="routeNameInput" class="form-control" placeholder="e.g. Bus 107: Nellore to Vijayawada" required>
+            </div>
+            <div class="col-md-6">
+              <label for="routeStartInput" class="form-label small fw-semibold">Starting Stop *</label>
+              <input type="text" id="routeStartInput" list="routeStopsDatalist" class="form-control" placeholder="Select or type start stop" required>
+            </div>
+            <div class="col-md-6">
+              <label for="routeDestInput" class="form-label small fw-semibold">Destination Stop *</label>
+              <input type="text" id="routeDestInput" list="routeStopsDatalist" class="form-control" placeholder="Select or type destination" required>
+            </div>
+
+            <div class="col-md-4">
+              <label for="routeDistanceInput" class="form-label small fw-semibold">Total Distance (KM)</label>
+              <input type="number" step="0.1" min="0.5" id="routeDistanceInput" class="form-control" placeholder="Auto from stops if blank">
+            </div>
+            <div class="col-md-4">
+              <label for="routeTimeInput" class="form-label small fw-semibold">Estimated Duration *</label>
+              <input type="text" id="routeTimeInput" class="form-control" placeholder="e.g. 55 mins" required>
+            </div>
+            <div class="col-md-4">
+              <label for="routeTypeInput" class="form-label small fw-semibold">Service Type</label>
+              <select id="routeTypeInput" class="form-select">
+                {% for bt in bus_types %}
+                  <option value="{{ bt.type_name }}">{{ bt.type_name }}</option>
+                {% endfor %}
+                <option value="APSRTC Garuda">APSRTC Garuda</option>
+                <option value="Metro Express">Metro Express</option>
+                <option value="City Express">City Express</option>
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label for="routeFreqInput" class="form-label small fw-semibold">Frequency</label>
+              <input type="text" id="routeFreqInput" class="form-control" value="Every 20 mins">
+            </div>
+            <div class="col-md-6">
+              <label for="routeBusInput" class="form-label small fw-semibold">Assigned Bus</label>
+              <select id="routeBusInput" class="form-select">
+                <option value="">-- No Bus Assigned --</option>
+                {% for b in buses %}
+                  <option value="{{ b.bus_id }}">{{ b.bus_id }} &ndash; {{ b.bus_number }} ({{ b.bus_name }})</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Intermediate Stop Sequence Builder -->
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Intermediate Stops &amp; Stop Sequence</label>
+              <div class="input-group mb-2">
+                <input type="text" id="addStopPickerInput" list="routeStopsDatalist" class="form-control" placeholder="Type or select an intermediate stop to append...">
+                <button type="button" class="btn btn-outline-primary" id="appendStopBtn">
+                  <i class="bi bi-plus-lg me-1"></i>Add Stop
+                </button>
+              </div>
+              <div id="intermediateStopsList" class="d-grid gap-2"></div>
+              <div class="form-text">Start and destination stops are automatically placed first and last. Use arrows to reorder intermediate stops.</div>
+            </div>
+          </div>
+
+          <datalist id="routeStopsDatalist">
+            {% for s in stops %}
+              <option value="{{ s.stop_name }}">
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-adm-primary">
+            <i class="bi bi-check2-circle me-1"></i>Save Route
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const { apiFetch, showToast, confirmDelete, escapeHtml } = window.AdminUI;
+  let routes = {{ routes|tojson }};
+  const buses = {{ buses|tojson }};
+
+  const tbody = document.getElementById("routesTableBody");
+  const countBadge = document.getElementById("routesCountBadge");
+  const searchInput = document.getElementById("routeSearchInput");
+
+  const modalEl = document.getElementById("routeFormModal");
+  const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  const form = document.getElementById("routeModalForm");
+
+  const modeEl = document.getElementById("routeEditMode");
+  const idEl = document.getElementById("routeIdInput");
+  const nameEl = document.getElementById("routeNameInput");
+  const startEl = document.getElementById("routeStartInput");
+  const destEl = document.getElementById("routeDestInput");
+  const distEl = document.getElementById("routeDistanceInput");
+  const timeEl = document.getElementById("routeTimeInput");
+  const typeEl = document.getElementById("routeTypeInput");
+  const freqEl = document.getElementById("routeFreqInput");
+  const busEl = document.getElementById("routeBusInput");
+  const stopPickerEl = document.getElementById("addStopPickerInput");
+  const stopsListEl = document.getElementById("intermediateStopsList");
+
+  let intermediateStops = [];
+
+  function renderStopSequence() {
+    if (!intermediateStops.length) {
+      stopsListEl.innerHTML = '<div class="text-muted small p-2 bg-light rounded border">No intermediate stops added yet (direct route from start to destination).</div>';
+      return;
+    }
+    stopsListEl.innerHTML = intermediateStops.map((st, idx) => `
+      <div class="adm-stop-row">
+        <span class="small fw-medium"><span class="badge bg-primary-subtle text-primary me-2">${idx + 1}</span>${escapeHtml(st)}</span>
+        <div class="btn-group btn-group-sm">
+          <button type="button" class="btn btn-outline-secondary move-up-btn" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Move Up"><i class="bi bi-arrow-up"></i></button>
+          <button type="button" class="btn btn-outline-secondary move-down-btn" data-idx="${idx}" ${idx === intermediateStops.length - 1 ? "disabled" : ""} title="Move Down"><i class="bi bi-arrow-down"></i></button>
+          <button type="button" class="btn btn-outline-danger remove-stop-btn" data-idx="${idx}" title="Remove"><i class="bi bi-x-lg"></i></button>
+        </div>
+      </div>
+    `).join("");
+
+    stopsListEl.querySelectorAll(".move-up-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const i = Number(b.dataset.idx);
+        if (i > 0) {
+          [intermediateStops[i - 1], intermediateStops[i]] = [intermediateStops[i], intermediateStops[i - 1]];
+          renderStopSequence();
+        }
+      });
+    });
+    stopsListEl.querySelectorAll(".move-down-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const i = Number(b.dataset.idx);
+        if (i < intermediateStops.length - 1) {
+          [intermediateStops[i + 1], intermediateStops[i]] = [intermediateStops[i], intermediateStops[i + 1]];
+          renderStopSequence();
+        }
+      });
+    });
+    stopsListEl.querySelectorAll(".remove-stop-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        intermediateStops.splice(Number(b.dataset.idx), 1);
+        renderStopSequence();
+      });
+    });
+  }
+
+  document.getElementById("appendStopBtn").addEventListener("click", () => {
+    const val = stopPickerEl.value.trim();
+    if (!val) return;
+    intermediateStops.push(val);
+    stopPickerEl.value = "";
+    renderStopSequence();
+  });
+
+  function render() {
+    countBadge.textContent = `${routes.length} Route${routes.length === 1 ? "" : "s"}`;
+    if (!routes.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No matching routes found.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = routes.map((r) => {
+      const busOpts = ['<option value="">-- Unassigned --</option>'].concat(
+        buses.map((b) => `<option value="${escapeHtml(b.bus_id)}" ${b.bus_id === r.assigned_bus_id ? "selected" : ""}>${escapeHtml(b.bus_id)} (${escapeHtml(b.bus_number)})</option>`)
+      ).join("");
+
+      return `
+        <tr>
+          <td class="fw-bold text-primary">${escapeHtml(r.route_id)}</td>
+          <td>
+            <div class="fw-semibold">${escapeHtml(r.route_name)}</div>
+            <span class="badge bg-light text-dark border">${escapeHtml(r.route_type || "Express")}</span>
+          </td>
+          <td>
+            <div>${escapeHtml(r.start_location)}</div>
+            <div class="text-muted" style="font-size:0.75rem;">&rarr; ${escapeHtml(r.destination)}</div>
+          </td>
+          <td style="max-width:250px;">
+            <div class="small text-muted">${(r.stops || []).map((s) => escapeHtml(s)).join(" &rarr; ")}</div>
+          </td>
+          <td>
+            <div class="fw-semibold">${r.distance_km ? `${Number(r.distance_km).toFixed(1)} km` : "Auto"}</div>
+            <div class="text-muted" style="font-size:0.75rem;">${escapeHtml(r.estimated_time)}</div>
+          </td>
+          <td>
+            <select class="form-select form-select-sm assign-bus-select" data-route-id="${escapeHtml(r.route_id)}" style="min-width:165px;">
+              ${busOpts}
+            </select>
+          </td>
+          <td class="text-end text-nowrap">
+            <button type="button" class="btn btn-sm btn-outline-primary me-1 edit-route-btn" data-id="${escapeHtml(r.route_id)}"><i class="bi bi-pencil-square"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-danger delete-route-btn" data-id="${escapeHtml(r.route_id)}" data-name="${escapeHtml(r.route_name)}"><i class="bi bi-trash3"></i></button>
+          </td>
+        </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll(".assign-bus-select").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        try {
+          const res = await apiFetch(`/admin/api/routes/${encodeURIComponent(sel.dataset.routeId)}/assign-bus`, {
+            method: "PATCH",
+            body: JSON.stringify({ bus_id: sel.value }),
+          });
+          showToast(res.message || "Bus assignment updated.");
+          await reload();
+        } catch (err) {
+          showToast(err.message, "danger");
+          await reload();
+        }
+      });
+    });
+
+    tbody.querySelectorAll(".edit-route-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const r = routes.find((x) => x.route_id === btn.dataset.id);
+        if (!r) return;
+        modeEl.value = "edit";
+        document.getElementById("routeModalTitle").textContent = `Edit Route (${r.route_id})`;
+        idEl.value = r.route_id;
+        idEl.disabled = true;
+        nameEl.value = r.route_name;
+        startEl.value = r.start_location;
+        destEl.value = r.destination;
+        distEl.value = r.distance_km || "";
+        timeEl.value = r.estimated_time || "";
+        typeEl.value = r.route_type || "Express";
+        freqEl.value = r.frequency || "Every 30 mins";
+        busEl.value = r.assigned_bus_id || "";
+        const allStops = r.stops || [];
+        intermediateStops = allStops.filter(
+          (s) => s.toLowerCase() !== (r.start_location || "").toLowerCase() && s.toLowerCase() !== (r.destination || "").toLowerCase()
+        );
+        renderStopSequence();
+        modal.show();
+      });
+    });
+
+    tbody.querySelectorAll(".delete-route-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        confirmDelete("Delete Route", `Delete route "${btn.dataset.name}" (${btn.dataset.id})?`, async () => {
+          const res = await apiFetch(`/admin/api/routes/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
+          showToast(res.message || "Route deleted.");
+          await reload();
+        });
+      });
+    });
+  }
+
+  async function reload() {
+    const q = searchInput.value.trim();
+    const url = q ? `/admin/api/routes?q=${encodeURIComponent(q)}` : "/admin/api/routes";
+    const data = await apiFetch(url);
+    routes = data.routes || [];
+    render();
+  }
+
+  document.getElementById("openAddRouteBtn").addEventListener("click", () => {
+    modeEl.value = "create";
+    document.getElementById("routeModalTitle").textContent = "Create Bus Route";
+    form.reset();
+    idEl.disabled = false;
+    freqEl.value = "Every 20 mins";
+    intermediateStops = [];
+    renderStopSequence();
+    modal.show();
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const isEdit = modeEl.value === "edit";
+    const fullStops = [startEl.value.trim(), ...intermediateStops, destEl.value.trim()].filter(Boolean);
+    const payload = {
+      route_id: idEl.value.trim(),
+      route_name: nameEl.value.trim(),
+      start_location: startEl.value.trim(),
+      destination: destEl.value.trim(),
+      stops: fullStops,
+      distance_km: distEl.value ? Number(distEl.value) : null,
+      estimated_time: timeEl.value.trim(),
+      route_type: typeEl.value,
+      frequency: freqEl.value.trim() || "Every 30 mins",
+      assigned_bus_id: busEl.value,
+    };
+    try {
+      const url = isEdit ? `/admin/api/routes/${encodeURIComponent(idEl.value)}` : "/admin/api/routes";
+      const res = await apiFetch(url, { method: isEdit ? "PUT" : "POST", body: JSON.stringify(payload) });
+      modal.hide();
+      showToast(res.message || "Route saved.");
+      await reload();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  searchInput.addEventListener("input", reload);
+  render();
+})();
+</script>
+{% endblock %}

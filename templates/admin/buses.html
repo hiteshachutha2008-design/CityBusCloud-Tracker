@@ -1,0 +1,346 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Bus Management - CityBus Admin{% endblock %}
+{% block page_title %}Bus Fleet Management{% endblock %}
+{% block page_subtitle %}Register buses, assign routes, update seating capacity, and control operational status{% endblock %}
+
+{% block content %}
+<div class="adm-card p-3 mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-4">
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" id="busSearchInput" class="form-control border-start-0" placeholder="Search Bus ID, reg no., name, route...">
+      </div>
+    </div>
+    <div class="col-md-3">
+      <select id="busTypeFilter" class="form-select">
+        <option value="">All Bus Types</option>
+        {% for bt in bus_types %}
+          <option value="{{ bt.type_name }}">{{ bt.type_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select id="busStatusFilter" class="form-select">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}
+          <option value="{{ st }}">{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 text-md-end">
+      <button type="button" class="btn btn-adm-primary w-100 w-md-auto" id="openAddBusBtn">
+        <i class="bi bi-plus-circle-fill me-1"></i>Add New Bus
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="adm-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0"><i class="bi bi-bus-front-fill text-primary me-2"></i>Registered Buses</h6>
+    <span class="badge bg-primary-subtle text-primary" id="busCountBadge">{{ buses|length }} Buses</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small adm-table mb-0">
+      <thead>
+        <tr>
+          <th>Bus ID</th>
+          <th>Registration No.</th>
+          <th>Bus Name &amp; Capacity</th>
+          <th>Bus Type</th>
+          <th>Origin &rarr; Destination</th>
+          <th>Assigned Route</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="busesTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add / Edit Bus Modal -->
+<div class="modal fade" id="busFormModal" tabindex="-1" aria-labelledby="busModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <form id="busModalForm">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="busModalTitle">Add New Bus</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="busEditMode" value="create">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="busIdInput" class="form-label small fw-semibold">Bus ID (optional)</label>
+              <input type="text" id="busIdInput" class="form-control" placeholder="Auto-generated e.g. BUS-107">
+            </div>
+            <div class="col-md-4">
+              <label for="busRegInput" class="form-label small fw-semibold">Registration Number *</label>
+              <input type="text" id="busRegInput" class="form-control" placeholder="e.g. AP-26-Z-0107" required>
+            </div>
+            <div class="col-md-4">
+              <label for="busStatusInput" class="form-label small fw-semibold">Current Status *</label>
+              <select id="busStatusInput" class="form-select" required>
+                {% for st in statuses %}
+                  <option value="{{ st }}">{{ st }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label for="busNameInput" class="form-label small fw-semibold">Bus Name *</label>
+              <input type="text" id="busNameInput" class="form-control" placeholder="e.g. Nellore Tirupati Express" required>
+            </div>
+            <div class="col-md-3">
+              <label for="busTypeInput" class="form-label small fw-semibold">Bus Type *</label>
+              <select id="busTypeInput" class="form-select" required>
+                {% for bt in bus_types %}
+                  <option value="{{ bt.type_name }}" data-capacity="{{ bt.seating_capacity }}">{{ bt.type_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="busCapacityInput" class="form-label small fw-semibold">Seating Capacity *</label>
+              <input type="number" id="busCapacityInput" class="form-control" min="5" max="120" value="48" required>
+            </div>
+
+            <div class="col-md-4">
+              <label for="busRouteInput" class="form-label small fw-semibold">Assigned Route</label>
+              <select id="busRouteInput" class="form-select">
+                <option value="">-- Unassigned --</option>
+                {% for r in routes %}
+                  <option value="{{ r.route_id }}" data-start="{{ r.start_location }}" data-dest="{{ r.destination }}">
+                    {{ r.route_id }} &ndash; {{ r.route_name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="busStartInput" class="form-label small fw-semibold">Starting Point *</label>
+              <input type="text" id="busStartInput" list="apStopsDatalist" class="form-control" placeholder="Select or type stop" required>
+            </div>
+            <div class="col-md-4">
+              <label for="busDestInput" class="form-label small fw-semibold">Destination *</label>
+              <input type="text" id="busDestInput" list="apStopsDatalist" class="form-control" placeholder="Select or type stop" required>
+            </div>
+          </div>
+
+          <datalist id="apStopsDatalist">
+            {% for s in stops %}
+              <option value="{{ s.stop_name }}">
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-adm-primary" id="saveBusBtn">
+            <i class="bi bi-check2-circle me-1"></i>Save Bus
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const { apiFetch, showToast, confirmDelete, escapeHtml } = window.AdminUI;
+  const VALID_STATUSES = {{ statuses|tojson }};
+  let allBuses = {{ buses|tojson }};
+
+  const tbody = document.getElementById("busesTableBody");
+  const countBadge = document.getElementById("busCountBadge");
+  const searchInput = document.getElementById("busSearchInput");
+  const typeFilter = document.getElementById("busTypeFilter");
+  const statusFilter = document.getElementById("busStatusFilter");
+
+  const modalEl = document.getElementById("busFormModal");
+  const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  const form = document.getElementById("busModalForm");
+
+  const editModeEl = document.getElementById("busEditMode");
+  const busIdEl = document.getElementById("busIdInput");
+  const regEl = document.getElementById("busRegInput");
+  const nameEl = document.getElementById("busNameInput");
+  const typeEl = document.getElementById("busTypeInput");
+  const capEl = document.getElementById("busCapacityInput");
+  const routeEl = document.getElementById("busRouteInput");
+  const startEl = document.getElementById("busStartInput");
+  const destEl = document.getElementById("busDestInput");
+  const statusEl = document.getElementById("busStatusInput");
+
+  function renderTable(buses) {
+    countBadge.textContent = `${buses.length} Bus${buses.length === 1 ? "" : "es"}`;
+    if (!buses.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No buses match the current filters.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = buses.map((b) => {
+      const reg = b.registration_number || b.bus_number || "";
+      const st = b.operational_status || "Active";
+      const statusOptions = VALID_STATUSES.map(
+        (opt) => `<option value="${escapeHtml(opt)}" ${opt === st ? "selected" : ""}>${escapeHtml(opt)}</option>`
+      ).join("");
+      return `
+        <tr>
+          <td class="fw-bold">${escapeHtml(b.bus_id)}</td>
+          <td class="fw-semibold text-primary">${escapeHtml(reg)}</td>
+          <td>
+            <div class="fw-semibold">${escapeHtml(b.bus_name)}</div>
+            <div class="text-muted" style="font-size:0.75rem;">${escapeHtml(b.seating_capacity)} seats</div>
+          </td>
+          <td><span class="badge bg-light text-dark border">${escapeHtml(b.bus_type)}</span></td>
+          <td>
+            <div>${escapeHtml(b.starting_point || b.current_location || "-")}</div>
+            <div class="text-muted" style="font-size:0.75rem;">&rarr; ${escapeHtml(b.destination || "-")}</div>
+          </td>
+          <td>${b.route_id ? `<span class="badge bg-primary-subtle text-primary">${escapeHtml(b.route_id)}</span>` : '<span class="text-muted">Unassigned</span>'}</td>
+          <td>
+            <select class="form-select form-select-sm bus-status-select" data-bus-id="${escapeHtml(b.bus_id)}" style="min-width:145px;">
+              ${statusOptions}
+            </select>
+          </td>
+          <td class="text-end text-nowrap">
+            <button type="button" class="btn btn-sm btn-outline-primary me-1 edit-bus-btn" data-bus-id="${escapeHtml(b.bus_id)}" title="Edit">
+              <i class="bi bi-pencil-square"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger delete-bus-btn" data-bus-id="${escapeHtml(b.bus_id)}" data-reg="${escapeHtml(reg)}" title="Delete">
+              <i class="bi bi-trash3"></i>
+            </button>
+          </td>
+        </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll(".bus-status-select").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        const busId = sel.dataset.busId;
+        try {
+          const res = await apiFetch(`/admin/api/buses/${encodeURIComponent(busId)}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ operational_status: sel.value }),
+          });
+          showToast(res.message || "Status updated.");
+          await loadBuses();
+        } catch (err) {
+          showToast(err.message, "danger");
+          await loadBuses();
+        }
+      });
+    });
+
+    tbody.querySelectorAll(".edit-bus-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const found = allBuses.find((x) => x.bus_id === btn.dataset.busId);
+        if (found) openEditModal(found);
+      });
+    });
+
+    tbody.querySelectorAll(".delete-bus-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const busId = btn.dataset.busId;
+        const reg = btn.dataset.reg;
+        confirmDelete("Delete Bus", `Delete bus ${reg} (${busId}) from the fleet?`, async () => {
+          const res = await apiFetch(`/admin/api/buses/${encodeURIComponent(busId)}`, { method: "DELETE" });
+          showToast(res.message || "Bus deleted.");
+          await loadBuses();
+        });
+      });
+    });
+  }
+
+  async function loadBuses() {
+    const params = new URLSearchParams();
+    if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
+    if (typeFilter.value) params.set("bus_type", typeFilter.value);
+    if (statusFilter.value) params.set("status", statusFilter.value);
+    const data = await apiFetch(`/admin/api/buses?${params.toString()}`);
+    allBuses = data.buses || [];
+    renderTable(allBuses);
+  }
+
+  function openAddModal() {
+    editModeEl.value = "create";
+    document.getElementById("busModalTitle").textContent = "Add New Bus";
+    form.reset();
+    busIdEl.disabled = false;
+    const selOpt = typeEl.options[typeEl.selectedIndex];
+    if (selOpt && selOpt.dataset.capacity) capEl.value = selOpt.dataset.capacity;
+    statusEl.value = "Active";
+    modal.show();
+  }
+
+  function openEditModal(bus) {
+    editModeEl.value = "edit";
+    document.getElementById("busModalTitle").textContent = `Edit Bus (${bus.bus_id})`;
+    busIdEl.value = bus.bus_id;
+    busIdEl.disabled = true;
+    regEl.value = bus.registration_number || bus.bus_number || "";
+    nameEl.value = bus.bus_name || "";
+    typeEl.value = bus.bus_type || "Express";
+    capEl.value = bus.seating_capacity || 48;
+    routeEl.value = bus.route_id || "";
+    startEl.value = bus.starting_point || "";
+    destEl.value = bus.destination || "";
+    statusEl.value = bus.operational_status || "Active";
+    modal.show();
+  }
+
+  typeEl.addEventListener("change", () => {
+    const opt = typeEl.options[typeEl.selectedIndex];
+    if (editModeEl.value === "create" && opt && opt.dataset.capacity) {
+      capEl.value = opt.dataset.capacity;
+    }
+  });
+
+  routeEl.addEventListener("change", () => {
+    const opt = routeEl.options[routeEl.selectedIndex];
+    if (opt && opt.value) {
+      if (opt.dataset.start) startEl.value = opt.dataset.start;
+      if (opt.dataset.dest) destEl.value = opt.dataset.dest;
+    }
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const isEdit = editModeEl.value === "edit";
+    const payload = {
+      bus_id: busIdEl.value.trim(),
+      registration_number: regEl.value.trim(),
+      bus_name: nameEl.value.trim(),
+      bus_type: typeEl.value,
+      seating_capacity: Number(capEl.value),
+      route_id: routeEl.value,
+      starting_point: startEl.value.trim(),
+      destination: destEl.value.trim(),
+      operational_status: statusEl.value,
+    };
+
+    try {
+      const url = isEdit ? `/admin/api/buses/${encodeURIComponent(busIdEl.value)}` : "/admin/api/buses";
+      const res = await apiFetch(url, {
+        method: isEdit ? "PUT" : "POST",
+        body: JSON.stringify(payload),
+      });
+      modal.hide();
+      showToast(res.message || "Bus saved.");
+      await loadBuses();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  document.getElementById("openAddBusBtn").addEventListener("click", openAddModal);
+  searchInput.addEventListener("input", loadBuses);
+  typeFilter.addEventListener("change", loadBuses);
+  statusFilter.addEventListener("change", loadBuses);
+
+  renderTable(allBuses);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base_public.html" %}
+
+{% block title %}Login - City Bus Tracker{% endblock %}
+
+{% block content %}
+<section class="cb-auth-wrapper">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-7 col-lg-5 col-xl-4">
+        <div class="cb-auth-card p-4 p-md-5">
+          <div class="text-center mb-4">
+            <div class="cb-brand-icon mx-auto mb-3" style="width: 52px; height: 52px; font-size: 1.4rem;">
+              <i class="bi bi-box-arrow-in-right"></i>
+            </div>
+            <h3 class="fw-bold mb-1">Welcome Back</h3>
+            <p class="text-muted small mb-0">Sign in to access your City Bus Tracker dashboard.</p>
+          </div>
+
+          <form action="{{ url_for('login_post') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+              <label for="loginEmail" class="form-label fw-semibold small">Email Address</label>
+              <input type="email" class="form-control" id="loginEmail" name="email" value="{{ email or '' }}" placeholder="name@example.com" required>
+            </div>
+
+            <div class="mb-2">
+              <label for="loginPassword" class="form-label fw-semibold small">Password</label>
+              <input type="password" class="form-control" id="loginPassword" name="password" placeholder="Enter your password" required>
+            </div>
+
+            <div class="d-flex justify-content-end mb-4">
+              <a href="#" class="small text-primary text-decoration-none" data-bs-toggle="modal" data-bs-target="#forgotPasswordModal">
+                Forgot password?
+              </a>
+            </div>
+
+            <button type="submit" class="btn btn-cb-primary w-100 py-2 mb-3">
+              <i class="bi bi-shield-lock-fill me-2"></i>Login
+            </button>
+          </form>
+
+          {% if not use_aws %}
+          <div class="p-3 rounded-3 bg-light border mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small fw-bold text-primary">Local Demo Account</span>
+              <button type="button" id="fillDemoCreds" class="btn btn-sm btn-outline-primary py-0 px-2">Auto-Fill</button>
+            </div>
+            <div class="small text-muted">
+              Email: <code>demo@citybus.local</code><br>
+              Password: <code>Demo@1234</code>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="text-center small text-muted">
+            Don't have an account?
+            <a href="{{ url_for('register') }}" class="fw-semibold text-primary text-decoration-none">Register</a>
+          </div>
+          <div class="text-center small text-muted mt-2 pt-2 border-top">
+            System Administrator?
+            <a href="{{ url_for('admin.login') }}" class="fw-semibold text-primary text-decoration-none">Admin Login</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Forgot Password Placeholder Modal -->
+<div class="modal fade" id="forgotPasswordModal" tabindex="-1" aria-labelledby="forgotPasswordModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="forgotPasswordModalLabel">
+          <i class="bi bi-key-fill text-primary me-2"></i>Password Recovery
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small text-muted">
+        <p>
+          Self-service password reset links via Amazon SES/Cognito are planned for a future release.
+        </p>
+        <p class="mb-0">
+          In <strong>Local Demo Mode</strong>, you can sign in using the demo account (<code>demo@citybus.local</code> / <code>Demo@1234</code>) or register a new account anytime.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-cb-primary btn-sm" data-bs-dismiss="modal">Got It</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

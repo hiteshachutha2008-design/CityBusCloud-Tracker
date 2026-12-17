@@ -1,0 +1,113 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Travel History - City Bus Tracker{% endblock %}
+{% block page_title %}Travel History{% endblock %}
+{% block page_subtitle %}View past journeys and log new city bus trips{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Record New Journey Form -->
+  <div class="col-lg-4">
+    <div class="cb-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle-fill text-primary me-2"></i>Record New Journey</h6>
+      <form action="{{ url_for('add_history') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="histBus" class="form-label small fw-semibold">Bus Number</label>
+          <select id="histBus" name="bus_number" class="form-select" required>
+            {% for bus in buses %}
+              <option value="{{ bus.bus_number }}">{{ bus.bus_number }} ({{ bus.route_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="histRoute" class="form-label small fw-semibold">Route</label>
+          <select id="histRoute" name="route" class="form-select" required>
+            {% for route in routes %}
+              <option value="{{ route.route_id }} ({{ route.route_name }})">{{ route.route_id }} &ndash; {{ route.route_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="histStart" class="form-label small fw-semibold">Starting Location</label>
+          <input type="text" id="histStart" name="starting_point" list="historyStopsList" class="form-control" placeholder="e.g., Nellore RTC Bus Stand" required>
+        </div>
+
+        <div class="mb-3">
+          <label for="histDest" class="form-label small fw-semibold">Destination</label>
+          <input type="text" id="histDest" name="destination" list="historyStopsList" class="form-control" placeholder="e.g., Gudur RTC Bus Stand" required>
+        </div>
+
+        <datalist id="historyStopsList">
+          {% for s in stops %}
+            <option value="{{ s.stop_name }}">
+          {% endfor %}
+        </datalist>
+
+        <div class="mb-3">
+          <label for="histStatus" class="form-label small fw-semibold">Journey Status</label>
+          <select id="histStatus" name="status" class="form-select">
+            <option value="Completed">Completed</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-cb-primary w-100">
+          <i class="bi bi-save-fill me-1"></i>Save Journey
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Travel History Table -->
+  <div class="col-lg-8">
+    <div class="cb-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Your Stored Journeys</h6>
+        <span class="badge bg-primary-subtle text-primary">{{ journeys|length }} Records</span>
+      </div>
+
+      {% if journeys %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small">
+            <thead class="table-light">
+              <tr>
+                <th>Journey Date</th>
+                <th>Bus Number</th>
+                <th>Route</th>
+                <th>Starting Location</th>
+                <th>Destination</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in journeys %}
+                <tr>
+                  <td class="text-nowrap">{{ item.journey_date }}</td>
+                  <td class="fw-bold text-primary">{{ item.bus_number }}</td>
+                  <td>{{ item.route }}</td>
+                  <td>{{ item.starting_point }}</td>
+                  <td>{{ item.destination }}</td>
+                  <td>
+                    <span class="badge {% if item.status == 'Completed' %}bg-success-subtle text-success{% elif item.status == 'In Progress' %}bg-primary-subtle text-primary{% else %}bg-danger-subtle text-danger{% endif %}">
+                      {{ item.status }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
+          <p class="mb-0">No travel history found yet. Use the form to record a journey.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

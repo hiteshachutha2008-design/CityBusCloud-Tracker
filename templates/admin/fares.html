@@ -1,0 +1,347 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Fare &amp; Cost Management - CityBus Admin{% endblock %}
+{% block page_title %}Bus Fare &amp; Cost Management{% endblock %}
+{% block page_subtitle %}Configure ticket fares, distance pricing, minimum ticket prices, and test fare calculations{% endblock %}
+
+{% block content %}
+<!-- Interactive Fare Calculator -->
+<div class="adm-card p-4 mb-4">
+  <h6 class="fw-bold mb-3"><i class="bi bi-calculator-fill text-primary me-2"></i>Ticket Fare Calculator (Live Preview)</h6>
+  <form id="adminFareCalcForm" class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Bus Type</label>
+      <select id="calcBusType" class="form-select">
+        {% for bt in bus_types %}
+          <option value="{{ bt.type_name }}">{{ bt.type_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Starting Stop</label>
+      <select id="calcStartStop" class="form-select">
+        {% for s in stops %}
+          <option value="{{ s.stop_name }}">{{ s.stop_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Destination Stop</label>
+      <select id="calcDestStop" class="form-select">
+        {% for s in stops %}
+          <option value="{{ s.stop_name }}" {% if loop.index == 2 %}selected{% endif %}>{{ s.stop_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-adm-primary w-100">
+        <i class="bi bi-currency-rupee me-1"></i>Calculate Fare
+      </button>
+    </div>
+  </form>
+  <div id="calcFareResult" class="mt-3 d-none"></div>
+</div>
+
+<!-- Filter & Action Bar -->
+<div class="adm-card p-3 mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" id="fareSearchInput" class="form-control border-start-0" placeholder="Search Fare ID, stop name, bus type...">
+      </div>
+    </div>
+    <div class="col-md-3">
+      <select id="fareTypeFilter" class="form-select">
+        <option value="">All Bus Types</option>
+        {% for bt in bus_types %}
+          <option value="{{ bt.type_name }}">{{ bt.type_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <button type="button" class="btn btn-adm-primary w-100 w-md-auto" id="openAddFareBtn">
+        <i class="bi bi-plus-circle-fill me-1"></i>Add Ticket Fare
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Fares Table -->
+<div class="adm-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff text-primary me-2"></i>Configured Fare Rules</h6>
+    <span class="badge bg-primary-subtle text-primary" id="faresCountBadge">{{ fares|length }} Rules</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small adm-table mb-0">
+      <thead>
+        <tr>
+          <th>Fare ID</th>
+          <th>Bus Type</th>
+          <th>Starting Stop &rarr; Destination Stop</th>
+          <th>Distance</th>
+          <th>Rate / KM</th>
+          <th>Base / Min (INR)</th>
+          <th>Total Ticket Cost</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="faresTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add / Edit Fare Modal -->
+<div class="modal fade" id="fareFormModal" tabindex="-1" aria-labelledby="fareModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <form id="fareModalForm">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="fareModalTitle">Add Ticket Fare</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="fareEditMode" value="create">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="fareIdInput" class="form-label small fw-semibold">Fare ID</label>
+              <input type="text" id="fareIdInput" class="form-control" placeholder="Auto e.g. FAR-007">
+            </div>
+            <div class="col-md-8">
+              <label for="fareBusTypeInput" class="form-label small fw-semibold">Bus Type *</label>
+              <select id="fareBusTypeInput" class="form-select" required>
+                {% for bt in bus_types %}
+                  <option value="{{ bt.type_name }}" data-base="{{ bt.base_fare }}" data-perkm="{{ bt.price_per_km or 1.5 }}" data-min="{{ bt.minimum_fare or bt.base_fare }}">{{ bt.type_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="fareStartInput" class="form-label small fw-semibold">Starting Stop *</label>
+              <input type="text" id="fareStartInput" list="fareStopsList" class="form-control" placeholder="Select or enter stop" required>
+            </div>
+            <div class="col-md-6">
+              <label for="fareDestInput" class="form-label small fw-semibold">Destination Stop *</label>
+              <input type="text" id="fareDestInput" list="fareStopsList" class="form-control" placeholder="Select or enter stop" required>
+            </div>
+            <div class="col-md-3">
+              <label for="fareDistanceInput" class="form-label small fw-semibold">Distance (KM) *</label>
+              <input type="number" step="0.1" min="0.1" id="fareDistanceInput" class="form-control" value="25" required>
+            </div>
+            <div class="col-md-3">
+              <label for="farePerKmInput" class="form-label small fw-semibold">Price / KM (INR) *</label>
+              <input type="number" step="0.1" min="0.1" id="farePerKmInput" class="form-control" value="1.5" required>
+            </div>
+            <div class="col-md-3">
+              <label for="fareBaseInput" class="form-label small fw-semibold">Base Fare (INR) *</label>
+              <input type="number" step="0.5" min="0" id="fareBaseInput" class="form-control" value="15" required>
+            </div>
+            <div class="col-md-3">
+              <label for="fareMinInput" class="form-label small fw-semibold">Minimum Ticket (INR) *</label>
+              <input type="number" step="0.5" min="0" id="fareMinInput" class="form-control" value="25" required>
+            </div>
+            <div class="col-12">
+              <div class="p-3 rounded-3 bg-primary-subtle text-primary-emphasis small d-flex justify-content-between align-items-center">
+                <span>Formula: <code>max(Minimum Ticket, Base Fare + Distance x Price/KM)</code></span>
+                <strong class="fs-6" id="farePreviewTotal">&#8377;52.50</strong>
+              </div>
+            </div>
+          </div>
+          <datalist id="fareStopsList">
+            {% for s in stops %}
+              <option value="{{ s.stop_name }}">
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-adm-primary">
+            <i class="bi bi-check2-circle me-1"></i>Save Fare
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const { apiFetch, showToast, confirmDelete, escapeHtml } = window.AdminUI;
+  let fares = {{ fares|tojson }};
+
+  const tbody = document.getElementById("faresTableBody");
+  const countBadge = document.getElementById("faresCountBadge");
+  const searchInput = document.getElementById("fareSearchInput");
+  const typeFilter = document.getElementById("fareTypeFilter");
+
+  const modalEl = document.getElementById("fareFormModal");
+  const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  const form = document.getElementById("fareModalForm");
+
+  const modeEl = document.getElementById("fareEditMode");
+  const idEl = document.getElementById("fareIdInput");
+  const typeEl = document.getElementById("fareBusTypeInput");
+  const startEl = document.getElementById("fareStartInput");
+  const destEl = document.getElementById("fareDestInput");
+  const distEl = document.getElementById("fareDistanceInput");
+  const perKmEl = document.getElementById("farePerKmInput");
+  const baseEl = document.getElementById("fareBaseInput");
+  const minEl = document.getElementById("fareMinInput");
+  const previewEl = document.getElementById("farePreviewTotal");
+
+  function updatePreview() {
+    const dist = Number(distEl.value) || 0;
+    const rate = Number(perKmEl.value) || 0;
+    const base = Number(baseEl.value) || 0;
+    const min = Number(minEl.value) || 0;
+    const total = Math.max(min, base + dist * rate);
+    previewEl.textContent = `INR ${total.toFixed(2)}`;
+  }
+
+  function applyBusTypeDefaults() {
+    const opt = typeEl.options[typeEl.selectedIndex];
+    if (!opt || modeEl.value === "edit") return;
+    baseEl.value = opt.dataset.base || 15;
+    perKmEl.value = opt.dataset.perkm || 1.5;
+    minEl.value = opt.dataset.min || 25;
+    updatePreview();
+  }
+
+  function render() {
+    countBadge.textContent = `${fares.length} Rule${fares.length === 1 ? "" : "s"}`;
+    if (!fares.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No fare rules found.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = fares.map((f) => `
+      <tr>
+        <td class="fw-bold">${escapeHtml(f.fare_id)}</td>
+        <td><span class="badge bg-light text-dark border">${escapeHtml(f.bus_type)}</span></td>
+        <td>
+          <span class="fw-semibold">${escapeHtml(f.starting_stop)}</span>
+          <span class="text-muted mx-1">&rarr;</span>
+          <span class="fw-semibold">${escapeHtml(f.destination_stop)}</span>
+        </td>
+        <td>${Number(f.distance_km).toFixed(1)} km</td>
+        <td>&#8377;${Number(f.price_per_km).toFixed(2)}/km</td>
+        <td>&#8377;${Number(f.base_fare || 0).toFixed(2)} / &#8377;${Number(f.minimum_fare || 0).toFixed(2)}</td>
+        <td class="fw-bold text-primary">&#8377;${Number(f.total_cost).toFixed(2)}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-sm btn-outline-primary me-1 edit-fare-btn" data-id="${escapeHtml(f.fare_id)}"><i class="bi bi-pencil-square"></i></button>
+          <button type="button" class="btn btn-sm btn-outline-danger delete-fare-btn" data-id="${escapeHtml(f.fare_id)}"><i class="bi bi-trash3"></i></button>
+        </td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll(".edit-fare-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const f = fares.find((x) => x.fare_id === btn.dataset.id);
+        if (!f) return;
+        modeEl.value = "edit";
+        document.getElementById("fareModalTitle").textContent = `Edit Fare (${f.fare_id})`;
+        idEl.value = f.fare_id;
+        idEl.disabled = true;
+        typeEl.value = f.bus_type;
+        startEl.value = f.starting_stop;
+        destEl.value = f.destination_stop;
+        distEl.value = f.distance_km;
+        perKmEl.value = f.price_per_km;
+        baseEl.value = f.base_fare || 0;
+        minEl.value = f.minimum_fare || 0;
+        updatePreview();
+        modal.show();
+      });
+    });
+
+    tbody.querySelectorAll(".delete-fare-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        confirmDelete("Delete Fare Rule", `Delete fare rule ${btn.dataset.id}?`, async () => {
+          const res = await apiFetch(`/admin/api/fares/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
+          showToast(res.message || "Fare rule deleted.");
+          await reload();
+        });
+      });
+    });
+  }
+
+  async function reload() {
+    const params = new URLSearchParams();
+    if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
+    if (typeFilter.value) params.set("bus_type", typeFilter.value);
+    const data = await apiFetch(`/admin/api/fares?${params.toString()}`);
+    fares = data.fares || [];
+    render();
+  }
+
+  document.getElementById("openAddFareBtn").addEventListener("click", () => {
+    modeEl.value = "create";
+    document.getElementById("fareModalTitle").textContent = "Add Ticket Fare";
+    form.reset();
+    idEl.disabled = false;
+    applyBusTypeDefaults();
+    modal.show();
+  });
+
+  [distEl, perKmEl, baseEl, minEl].forEach((el) => el.addEventListener("input", updatePreview));
+  typeEl.addEventListener("change", applyBusTypeDefaults);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const isEdit = modeEl.value === "edit";
+    const payload = {
+      fare_id: idEl.value.trim(),
+      bus_type: typeEl.value,
+      starting_stop: startEl.value.trim(),
+      destination_stop: destEl.value.trim(),
+      distance_km: Number(distEl.value),
+      price_per_km: Number(perKmEl.value),
+      base_fare: Number(baseEl.value),
+      minimum_fare: Number(minEl.value),
+    };
+    try {
+      const url = isEdit ? `/admin/api/fares/${encodeURIComponent(idEl.value)}` : "/admin/api/fares";
+      const res = await apiFetch(url, { method: isEdit ? "PUT" : "POST", body: JSON.stringify(payload) });
+      modal.hide();
+      showToast(res.message || "Ticket fare saved.");
+      await reload();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  document.getElementById("adminFareCalcForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const resultEl = document.getElementById("calcFareResult");
+    const bus_type = document.getElementById("calcBusType").value;
+    const starting_stop = document.getElementById("calcStartStop").value;
+    const destination_stop = document.getElementById("calcDestStop").value;
+    try {
+      const data = await apiFetch("/admin/api/fares/calculate", {
+        method: "POST",
+        body: JSON.stringify({ bus_type, starting_stop, destination_stop }),
+      });
+      resultEl.className = "alert alert-info border-0 mt-3 mb-0";
+      resultEl.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <strong>${escapeHtml(data.bus_type)}:</strong> ${escapeHtml(data.starting_stop)} &rarr; ${escapeHtml(data.destination_stop)}
+            <div class="small text-muted">${escapeHtml(data.formula || "")} (${escapeHtml(data.calculation_source)})</div>
+          </div>
+          <div class="fs-5 fw-bold text-primary">&#8377;${Number(data.total_cost).toFixed(2)}</div>
+        </div>`;
+    } catch (err) {
+      resultEl.className = "alert alert-danger border-0 mt-3 mb-0";
+      resultEl.textContent = err.message;
+    }
+  });
+
+  searchInput.addEventListener("input", reload);
+  typeFilter.addEventListener("change", reload);
+
+  render();
+})();
+</script>
+{% endblock %}
